@@ -1,14 +1,47 @@
-# Waste Identification & Segregation Assistant
+# GreenSort — AI Waste Segregation
 
-**Live Demo:** `https://<vercel-url>`
+GreenSort identifies six waste categories from a live camera, video file, or image. It runs YOLO26s in your browser using ONNX Runtime Web with WebGPU acceleration and a WebAssembly fallback.
 
-> **Scope Note:** While this repository originated for plastic waste identification, the deployed YOLO26s ONNX model (`public/models/best.onnx`) performs **6-class multi-stream waste segregation** across `degradable_wet`, `plastic`, `metal`, `e_waste`, `paper_cardboard`, and `glass_other`.
+![GreenSort dashboard with camera controls, five sorting destinations, calibration, and the detection log](docs/greensort-dashboard.png)
 
-A zero-backend, 100% client-side computer vision telemetry console built with React 19, TypeScript, Vite, Tailwind CSS, and `onnxruntime-web` (WebGPU with automatic single-threaded WASM fallback), configured for \$0 static deployment on Vercel Hobby.
+## Run locally
+
+Clone the repository and install the dependencies with Node.js and npm.
+
+```bash
+git clone https://github.com/BreakingMach/AI-Waste-segregation-assistant.git
+cd AI-Waste-segregation-assistant
+npm ci
+npm run dev
+```
+
+Open the local URL printed by Vite. The browser downloads the 38 MB model on first use. Camera access requires localhost or HTTPS and browser permission.
+
+## Count and review waste
+
+1. Select **Live Camera** and start the camera, or choose **Video File** and upload a clip. Use **Image Test** to inspect a still image without changing session totals.
+2. Position the virtual gate by dragging the line or opening **Calibration**. Choose the direction objects travel. The default is left to right at 65% of the frame width.
+3. Check the bin counts and **Detection log**. A tracked item counts once when it crosses the gate in the selected direction. Organics and paper share Bin 1. Glass and other items go to the reject chute.
+4. Use **Export CSV** to save the latest 500 events before selecting **Reset Session**. Totals and recent events persist in the browser across reloads.
+
+Media is processed locally. The dashboard records sorting destinations and does not operate physical bins.
+
+## Confidence thresholds and bin routing
+
+Default per-class confidence thresholds are calibrated from the V1 F1-confidence curve and can be tuned live in the **Calibration** drawer:
+
+| Class ID | Class Name | Default Threshold | Destination ID |
+| :---: | :--- | :---: | :--- |
+| `0` | `degradable_wet` | `0.32` | `BIN_1_DEGRADABLE` |
+| `1` | `plastic` | `0.35` | `BIN_2_PLASTIC` |
+| `2` | `metal` | `0.38` | `BIN_3_METAL` |
+| `3` | `e_waste` | `0.35` | `BIN_4_EWASTE` |
+| `4` | `paper_cardboard` | `0.38` | `BIN_1_DEGRADABLE` |
+| `5` | `glass_other` | `0.45` | `REJECT_CHUTE` |
 
 ---
 
-## Architecture Breakdown
+## How detection works
 
 | Layer | Implementation | Details |
 | :--- | :--- | :--- |
@@ -20,14 +53,14 @@ A zero-backend, 100% client-side computer vision telemetry console built with Re
 
 ---
 
-## Dataset & Deduplication
+## Dataset and deduplication
 
 - **Merged Sources:** `viswaprakash1990/garbage-detection` + `axeldavid/e-waste-dataset-e-waste-hub` (`80-10-10` split).
 - **Zero-Leakage Deduplication:** Exact SHA-256 file-content hashing prioritized in `test -> val -> train` order so zero duplicate images leak across evaluation splits, with training e-waste images capped (`EWASTE_TRAIN_CAP = 2000`) to keep class balance bounded.
 
 ---
 
-## Held-Out ONNX Test-Split Evaluation
+## Held-out ONNX evaluation
 
 Evaluated on the held-out ONNX test split (**1,254 images**, **3,925 instances**):
 
@@ -38,7 +71,7 @@ Evaluated on the held-out ONNX test split (**1,254 images**, **3,925 instances**
 | **Precision** | `0.685` |
 | **Recall** | `0.567` |
 
-### Calibration Curves & Confusion Matrix
+### Calibration curve and confusion matrix
 
 ![ONNX Test F1-Confidence Curve](docs/test_onnx_BoxF1_curve.png)
 
@@ -46,27 +79,7 @@ Evaluated on the held-out ONNX test split (**1,254 images**, **3,925 instances**
 
 ---
 
-## Per-Class Threshold Calibration & Bin Routing
-
-Default per-class confidence thresholds are calibrated from the V1 F1-confidence curve and can be tuned live in the **Calibration** drawer:
-
-| Class ID | Class Name | Default Threshold | Target Physical Bin |
-| :---: | :--- | :---: | :--- |
-| `0` | `degradable_wet` | `0.32` | `BIN_1_DEGRADABLE` |
-| `1` | `plastic` | `0.35` | `BIN_2_PLASTIC` |
-| `2` | `metal` | `0.38` | `BIN_3_METAL` |
-| `3` | `e_waste` | `0.35` | `BIN_4_EWASTE` |
-| `4` | `paper_cardboard` | `0.38` | `BIN_1_DEGRADABLE` |
-| `5` | `glass_other` | `0.45` | `REJECT_CHUTE` |
-
----
-
-## Local Development
-
-```bash
-npm install
-npm run dev
-```
+## Production build
 
 Build and preview the production bundle locally:
 
@@ -77,7 +90,7 @@ npm run preview
 
 ---
 
-## Vercel Deployment (\$0 Static Hosting)
+## Deploy to Vercel
 
 1. Import this GitHub repository into Vercel (Framework Preset: **Vite**, Output Directory: `dist`).
 2. `vite-plugin-static-copy` automatically bundles `onnxruntime-web` `.wasm` and `.mjs` runtime files into `dist/ort/`.
