@@ -53,13 +53,13 @@ export function TelemetryRail({
 }: TelemetryRailProps) {
   const [calibrationOpen, setCalibrationOpen] = useState(false);
 
-  const totalDispatched = BIN_ORDER.reduce((sum, binId) => sum + (binCounts[binId] ?? 0), 0);
+  const totalItems = BIN_ORDER.reduce((sum, binId) => sum + (binCounts[binId] ?? 0), 0);
 
   return (
     <>
       <aside>
         <section className="panel bins">
-          <h2><Layers />Segregation bins</h2>
+          <h2><Layers />{mode === 'image' ? 'Bins for this image' : 'Segregation bins'}</h2>
           {BIN_ORDER.map((id) => {
             const Icon = binIcons[id];
             const { name, destination, tone } = bins[id];
@@ -71,7 +71,7 @@ export function TelemetryRail({
               </div>
             );
           })}
-          <footer>Total sorted <strong>{totalDispatched}</strong></footer>
+          <footer>{mode === 'image' ? 'Total detected' : 'Total sorted'} <strong>{totalItems}</strong></footer>
         </section>
 
         {/* Collapsible Calibration Drawer (closed by default) */}
@@ -184,7 +184,7 @@ export function TelemetryRail({
 
       <section className="panel log">
         <div className="panel-heading">
-          <h2><List />Detection log <small>({events.length})</small></h2>
+          <h2><List />{mode === 'image' ? 'Session log' : 'Detection log'} <small>({events.length})</small></h2>
           <button onClick={onExportCsv} disabled={!events.length}><Download />Export CSV</button>
         </div>
         <div className="table-wrap">

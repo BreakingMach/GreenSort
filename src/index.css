@@ -61,7 +61,8 @@ h1 svg { width: 33px; height: 33px; color: #19784e; stroke-width: 2.3; }
 h2 { font-size: 17px; font-weight: 600; letter-spacing: -.35px; }
 h2 svg, .calibration svg { color: var(--green); width: 19px; height: 19px; }
 aside { display: flex; flex-direction: column; gap: var(--gap); min-width: 0; }
-.viewer { display: flex; flex-direction: column; }
+.viewer-column { display: flex; flex-direction: column; min-width: 0; }
+.viewer { flex: 1; display: flex; flex-direction: column; }
 .modes { padding-inline: var(--pad); gap: clamp(16px, 2vw, 34px); }
 .modes button {
   height: 56px;
@@ -171,7 +172,7 @@ small { display: block; font-size: 12px; color: var(--muted); font-weight: 400; 
 .settings input { width: 100%; cursor: pointer; height: 20px; }
 .settings button { display: inline-flex; font-size: 12px; padding: 7px; }
 .settings [aria-pressed=true] { background: var(--sage); border-color: var(--green); color: var(--green); }
-.dashboard:has(.settings) .viewer { align-self: start; position: sticky; top: 12px; }
+
 .log, .results { grid-column: 1 / -1; }
 .panel-heading { justify-content: space-between; padding: 12px var(--pad); flex-wrap: wrap; }
 .results .panel-heading span { color: var(--accent); margin-right: 6px; }
@@ -195,7 +196,7 @@ tbody tr:hover { background: #f5faf6; }
 }
 @media (max-width: 880px) {
   .dashboard { grid-template-columns: minmax(0, 1fr);  }
-  .dashboard:has(.settings) .viewer, .viewer { position: static; }
+
   .stage { min-height: clamp(285px, 53vw, 470px); }
   .topbar { gap: 10px; }
   .topbar button { margin-left: auto; }
@@ -219,6 +220,8 @@ tbody tr:hover { background: #f5faf6; }
 
 @media (min-width: 881px) {
   aside { grid-area: 1 / 2; }
+  /* Limit sticky travel to the first row so tables always scroll below the viewer. */
+  .dashboard:has(.settings) .viewer { flex: none; position: sticky; top: 12px; }
   .stage:has(.media:not([hidden])) { min-height: clamp(365px, 59vh, 700px); }
 }
 @media (max-width: 650px) {

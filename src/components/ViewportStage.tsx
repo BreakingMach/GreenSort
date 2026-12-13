@@ -41,6 +41,7 @@ interface ViewportStageProps {
   imageUrl: string | null;
   imageName: string | null;
   imageDetections: Detection[];
+  imageBinCounts: Record<BinId, number>;
   triggerXRatio: number;
   triggerDirection: TriggerDirection;
   onStartCamera: () => void;
@@ -74,6 +75,7 @@ export function ViewportStage({
   imageUrl,
   imageName,
   imageDetections,
+  imageBinCounts,
   triggerXRatio,
   triggerDirection,
   onStartCamera,
@@ -172,11 +174,6 @@ export function ViewportStage({
     }
   };
 
-  const imageBinSummary = imageDetections.reduce<Partial<Record<BinId, number>>>((acc, det) => {
-    acc[det.bin] = (acc[det.bin] ?? 0) + 1;
-    return acc;
-  }, {});
-
   const showMediaElement =
     (mode === 'camera' && cameraActive) ||
     (mode === 'video' && Boolean(videoUrl)) ||
@@ -204,141 +201,143 @@ export function ViewportStage({
 
   return (
     <>
-      <section className="panel viewer" aria-label="Waste detection">
-        <div className="modes" role="group" aria-label="Input mode">
-          <button aria-pressed={camera} onClick={() => onModeChange('camera')}><Video />Live Camera</button>
-          <button aria-pressed={video} onClick={() => onModeChange('video')}><Film />Video File</button>
-          <button aria-pressed={mode === 'image'} onClick={() => onModeChange('image')}><ImageIcon />Image Test</button>
-        </div>
-        {camera && cameraError && <p className="error" role="alert"><AlertTriangle />{cameraError}</p>}
-        {/* Hidden File Inputs */}
-        <input
-          ref={videoInputRef}
-          type="file"
-          accept="video/mp4,video/webm,video/*"
-          className="hidden"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (file) onSelectVideoFile(file);
-            e.target.value = '';
-          }}
-        />
-        <input
-          ref={imageInputRef}
-          type="file"
-          accept="image/jpeg,image/png,image/webp,image/*"
-          className="hidden"
-          onChange={(e) => {
-            const file = e.target.files?.[0];
-            if (file) onSelectImageFile(file);
-            e.target.value = '';
-          }}
-        />
-
-        {/* Viewport Canvas Area */}
-        <div
-          ref={stageBoxRef}
-          onDragOver={(e) => {
-            if (mode !== 'camera') {
-              e.preventDefault();
-              setIsDragOver(true);
-            }
-          }}
-          onDragLeave={() => setIsDragOver(false)}
-          onDrop={handleDrop}
-          className={isDragOver ? 'stage dragging' : 'stage'}
-        >
-          <div className="media" hidden={!showMediaElement}>
-            <video
-              ref={videoRef}
-              src={mode === 'video' ? (videoUrl ?? undefined) : undefined}
-              playsInline
-              muted={mode === 'camera'}
-              controls={mode === 'video'}
-              onPlaying={() => setPlaying(true)}
-              onEmptied={() => setPlaying(false)}
-              onPause={() => setPlaying(false)}
-              onEnded={() => {
-                setPlaying(false);
-                onVideoEndedOrSeeked();
-              }}
-              onLoadedMetadata={fitMedia}
-              onResize={fitMedia}
-              hidden={mode === 'image'}
-              loop={mode === 'video'}
-              onSeeked={onVideoEndedOrSeeked}
-            />
-
-            <img
-              ref={imageRef}
-              src={mode === 'image' ? (imageUrl ?? undefined) : undefined}
-              alt={imageName ?? 'Uploaded waste test frame'}
-              hidden={mode !== 'image'}
-              onLoad={(event) => {
-                fitMedia(event);
-                onImageLoaded();
-              }}
-            />
-
-            <canvas
-              ref={overlayCanvasRef}
-              onPointerDown={handlePointerDown}
-              onPointerMove={handlePointerMove}
-              onPointerUp={handlePointerUp}
-              onPointerCancel={handlePointerUp}
-              className={`overlay ${
-                mode === 'image'
-                  ? 'pointer-events-none'
-                  : draggingGate || nearGate
-                    ? 'cursor-ew-resize'
-                    : 'cursor-default'
-              }`}
-            />
+      <div className="viewer-column">
+        <section className="panel viewer" aria-label="Waste detection">
+          <div className="modes" role="group" aria-label="Input mode">
+            <button aria-pressed={camera} onClick={() => onModeChange('camera')}><Video />Live Camera</button>
+            <button aria-pressed={video} onClick={() => onModeChange('video')}><Film />Video File</button>
+            <button aria-pressed={mode === 'image'} onClick={() => onModeChange('image')}><ImageIcon />Image Test</button>
           </div>
+          {camera && cameraError && <p className="error" role="alert"><AlertTriangle />{cameraError}</p>}
+          {/* Hidden File Inputs */}
+          <input
+            ref={videoInputRef}
+            type="file"
+            accept="video/mp4,video/webm,video/*"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) onSelectVideoFile(file);
+              e.target.value = '';
+            }}
+          />
+          <input
+            ref={imageInputRef}
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/*"
+            className="hidden"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) onSelectImageFile(file);
+              e.target.value = '';
+            }}
+          />
 
-          {!showMediaElement && (
-            <div className="idle">
-              <IdleIcon aria-hidden="true" />
-              <h2>{camera ? 'Camera inactive' : video ? 'Select a video' : 'Select an image'}</h2>
-              <p>{camera ? 'Start the camera to detect waste in real time.'
-                : video ? 'Drop an MP4 or WebM file here to detect and count waste.'
-                : 'Drop a JPG, PNG or WebP file here to check individual items.'}</p>
-              {camera ? (
-                <button className="primary" disabled={modelStatus !== 'ready'} onClick={onStartCamera}>
-                  <Video />Start Camera
-                </button>
-              ) : (
-                <button className="primary" onClick={() => fileInput.current?.click()}>
-                  <Upload />{video ? 'Upload Video' : 'Upload Image'}
-                </button>
-              )}
+          {/* Viewport Canvas Area */}
+          <div
+            ref={stageBoxRef}
+            onDragOver={(e) => {
+              if (mode !== 'camera') {
+                e.preventDefault();
+                setIsDragOver(true);
+              }
+            }}
+            onDragLeave={() => setIsDragOver(false)}
+            onDrop={handleDrop}
+            className={isDragOver ? 'stage dragging' : 'stage'}
+          >
+            <div className="media" hidden={!showMediaElement}>
+              <video
+                ref={videoRef}
+                src={mode === 'video' ? (videoUrl ?? undefined) : undefined}
+                playsInline
+                muted={mode === 'camera'}
+                controls={mode === 'video'}
+                onPlaying={() => setPlaying(true)}
+                onEmptied={() => setPlaying(false)}
+                onPause={() => setPlaying(false)}
+                onEnded={() => {
+                  setPlaying(false);
+                  onVideoEndedOrSeeked();
+                }}
+                onLoadedMetadata={fitMedia}
+                onResize={fitMedia}
+                hidden={mode === 'image'}
+                loop={mode === 'video'}
+                onSeeked={onVideoEndedOrSeeked}
+              />
+
+              <img
+                ref={imageRef}
+                src={mode === 'image' ? (imageUrl ?? undefined) : undefined}
+                alt={imageName ?? 'Uploaded waste test frame'}
+                hidden={mode !== 'image'}
+                onLoad={(event) => {
+                  fitMedia(event);
+                  onImageLoaded();
+                }}
+              />
+
+              <canvas
+                ref={overlayCanvasRef}
+                onPointerDown={handlePointerDown}
+                onPointerMove={handlePointerMove}
+                onPointerUp={handlePointerUp}
+                onPointerCancel={handlePointerUp}
+                className={`overlay ${
+                  mode === 'image'
+                    ? 'pointer-events-none'
+                    : draggingGate || nearGate
+                      ? 'cursor-ew-resize'
+                      : 'cursor-default'
+                }`}
+              />
             </div>
-          )}
-        </div>
-        <div className="tools">
-          {mode !== 'image' ? (
-            <button title="Reverse crossing direction"
-              aria-label={`Virtual gate ${Math.round(triggerXRatio * 100)}%, ${triggerDirection === 'ltr' ? 'left to right' : 'right to left'}. Reverse direction`}
-              onClick={() => onTriggerDirectionChange(triggerDirection === 'ltr' ? 'rtl' : 'ltr')}>
-              <ScanLine />Virtual gate <strong>{Math.round(triggerXRatio * 100)}%</strong><Direction />
-            </button>
-          ) : <span>Image tests do not affect session counts.</span>}
-          {camera && (
-            <button className="facing" title="Switch front or rear camera" onClick={onToggleFacingMode}>
-              <SwitchCamera />{facingMode === 'environment' ? 'Rear' : 'Front'} camera
-            </button>
-          )}
-          {camera && cameraActive && <button className="stop" onClick={onStopCamera}><CameraOff />Stop Camera</button>}
-          {!camera && showMediaElement && (
-            <>
-              <span className="filename">{video ? videoName : imageName}</span>
-              {video && <button onClick={onToggleVideoPlay}>{playing ? <><Pause />Pause</> : <><Play />Play</>}</button>}
-              <button onClick={() => fileInput.current?.click()}><Upload />Replace</button>
-              <button onClick={video ? onClearVideo : onClearImage}>Clear</button>
-            </>
-          )}
-        </div>
-      </section>
+
+            {!showMediaElement && (
+              <div className="idle">
+                <IdleIcon aria-hidden="true" />
+                <h2>{camera ? 'Camera inactive' : video ? 'Select a video' : 'Select an image'}</h2>
+                <p>{camera ? 'Start the camera to detect waste in real time.'
+                  : video ? 'Drop an MP4 or WebM file here to detect and count waste.'
+                  : 'Drop a JPG, PNG or WebP file here to check individual items.'}</p>
+                {camera ? (
+                  <button className="primary" disabled={modelStatus !== 'ready'} onClick={onStartCamera}>
+                    <Video />Start Camera
+                  </button>
+                ) : (
+                  <button className="primary" onClick={() => fileInput.current?.click()}>
+                    <Upload />{video ? 'Upload Video' : 'Upload Image'}
+                  </button>
+                )}
+              </div>
+            )}
+          </div>
+          <div className="tools">
+            {mode !== 'image' ? (
+              <button title="Reverse crossing direction"
+                aria-label={`Virtual gate ${Math.round(triggerXRatio * 100)}%, ${triggerDirection === 'ltr' ? 'left to right' : 'right to left'}. Reverse direction`}
+                onClick={() => onTriggerDirectionChange(triggerDirection === 'ltr' ? 'rtl' : 'ltr')}>
+                <ScanLine />Virtual gate <strong>{Math.round(triggerXRatio * 100)}%</strong><Direction />
+              </button>
+            ) : <span>Bins show this image only. Session totals are unchanged.</span>}
+            {camera && (
+              <button className="facing" title="Switch front or rear camera" onClick={onToggleFacingMode}>
+                <SwitchCamera />{facingMode === 'environment' ? 'Rear' : 'Front'} camera
+              </button>
+            )}
+            {camera && cameraActive && <button className="stop" onClick={onStopCamera}><CameraOff />Stop Camera</button>}
+            {!camera && showMediaElement && (
+              <>
+                <span className="filename">{video ? videoName : imageName}</span>
+                {video && <button onClick={onToggleVideoPlay}>{playing ? <><Pause />Pause</> : <><Play />Play</>}</button>}
+                <button onClick={() => fileInput.current?.click()}><Upload />Replace</button>
+                <button onClick={video ? onClearVideo : onClearImage}>Clear</button>
+              </>
+            )}
+          </div>
+        </section>
+      </div>
       {/* Image Test Itemized Detection Table & Bin Routing Summary */}
       {mode === 'image' && imageUrl && (
         <section className="panel results">
@@ -355,7 +354,7 @@ export function ViewportStage({
 
             <div>
               {BIN_ORDER.map((binId) => {
-                const count = imageBinSummary[binId] ?? 0;
+                const count = imageBinCounts[binId];
                 if (count === 0) return null;
                 const meta = bins[binId];
                 return (

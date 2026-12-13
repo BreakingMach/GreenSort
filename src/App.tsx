@@ -485,6 +485,12 @@ export function App() {
     }
   };
 
+  // Image counts are a snapshot. Only gate crossings update the saved session.
+  const imageBinCounts = createEmptyBinCounts();
+  if (mode === 'image' && imageUrl) {
+    for (const detection of imageDetections) imageBinCounts[detection.bin]++;
+  }
+
   return (
     <>
       <HeaderBar
@@ -514,6 +520,7 @@ export function App() {
           imageUrl={imageUrl}
           imageName={imageName}
           imageDetections={imageDetections}
+          imageBinCounts={imageBinCounts}
           triggerXRatio={triggerXRatio}
           triggerDirection={triggerDirection}
           onStartCamera={() => void startCameraStream(facingMode)}
@@ -535,8 +542,8 @@ export function App() {
         />
 
         <TelemetryRail
-          binCounts={binCounts}
-          flashedBins={flashedBins}
+          binCounts={mode === 'image' ? imageBinCounts : binCounts}
+          flashedBins={mode === 'image' ? {} : flashedBins}
           events={events}
           thresholds={thresholds}
           triggerXRatio={triggerXRatio}
