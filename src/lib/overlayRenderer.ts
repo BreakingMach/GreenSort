@@ -1,4 +1,5 @@
-import { BIN_METADATA } from './modelConfig';
+import { bins } from './binLabels';
+import { BIN_METADATA, CLASS_DISPLAY_NAMES } from './modelConfig';
 import type { Detection } from './detector';
 import type { TrackedObject, TriggerDirection } from './tracker';
 
@@ -69,7 +70,7 @@ export function renderOverlay(
     const lineX = Math.round(options.triggerXRatio * cssW) + 0.5;
 
     ctx.save();
-    ctx.strokeStyle = 'rgba(34, 211, 238, 0.78)';
+    ctx.strokeStyle = 'rgba(100, 225, 168, 0.78)';
     ctx.lineWidth = 1.5;
     ctx.setLineDash([6, 5]);
     ctx.beginPath();
@@ -83,8 +84,8 @@ export function renderOverlay(
       options.triggerDirection === 'ltr'
         ? ctx.createLinearGradient(lineX, 0, lineX + gradWidth, 0)
         : ctx.createLinearGradient(lineX, 0, lineX - gradWidth, 0);
-    grad.addColorStop(0, 'rgba(34, 211, 238, 0.14)');
-    grad.addColorStop(1, 'rgba(34, 211, 238, 0)');
+    grad.addColorStop(0, 'rgba(100, 225, 168, 0.14)');
+    grad.addColorStop(1, 'rgba(100, 225, 168, 0)');
     ctx.fillStyle = grad;
     if (options.triggerDirection === 'ltr') {
       ctx.fillRect(lineX, 0, gradWidth, cssH);
@@ -93,10 +94,10 @@ export function renderOverlay(
     }
 
     // Trigger badge pill at top of line
-    const dirSymbol = options.triggerDirection === 'ltr' ? '>>' : '<<';
-    const pillText = `GATE ${Math.round(options.triggerXRatio * 100)}% ${dirSymbol}`;
+    const dirSymbol = options.triggerDirection === 'ltr' ? '→' : '←';
+    const pillText = `Gate ${Math.round(options.triggerXRatio * 100)}% ${dirSymbol}`;
     ctx.setLineDash([]);
-    ctx.font = '600 10px "JetBrains Mono", ui-monospace, monospace';
+    ctx.font = '600 11px Inter, "Segoe UI", sans-serif';
     const textMetrics = ctx.measureText(pillText);
     const pillW = textMetrics.width + 14;
     const pillH = 20;
@@ -106,11 +107,11 @@ export function renderOverlay(
     drawRoundedRect(ctx, pillX, pillY, pillW, pillH, 5);
     ctx.fillStyle = 'rgba(9, 11, 14, 0.85)';
     ctx.fill();
-    ctx.strokeStyle = 'rgba(34, 211, 238, 0.55)';
+    ctx.strokeStyle = 'rgba(100, 225, 168, 0.55)';
     ctx.lineWidth = 1;
     ctx.stroke();
 
-    ctx.fillStyle = '#67e8f9';
+    ctx.fillStyle = '#a3f4cd';
     ctx.textBaseline = 'middle';
     ctx.fillText(pillText, pillX + 7, pillY + pillH / 2 + 0.5);
     ctx.restore();
@@ -177,12 +178,12 @@ export function renderOverlay(
     const idPrefix = item.trackId !== null ? `#${item.trackId} ` : '';
     const confStr = `${Math.round(item.score * 100)}%`;
     const statusMark = item.dispatched ? ' [OK]' : item.stabilized ? '' : ' [~]';
-    const primaryLabel = `${idPrefix}${item.className} ${confStr}${statusMark}`;
-    const binTag = item.bin;
+    const primaryLabel = `${idPrefix}${CLASS_DISPLAY_NAMES[item.className]} ${confStr}${statusMark}`;
+    const binTag = bins[item.bin].destination;
 
-    ctx.font = '600 11px "JetBrains Mono", ui-monospace, monospace';
+    ctx.font = '600 12px Inter, "Segoe UI", sans-serif';
     const primaryW = ctx.measureText(primaryLabel).width;
-    ctx.font = '500 10px "JetBrains Mono", ui-monospace, monospace';
+    ctx.font = '500 11px Inter, "Segoe UI", sans-serif';
     const binW = ctx.measureText(binTag).width;
 
     const labelW = primaryW + binW + 22;
@@ -198,11 +199,11 @@ export function renderOverlay(
     ctx.stroke();
 
     ctx.textBaseline = 'middle';
-    ctx.font = '600 11px "JetBrains Mono", ui-monospace, monospace';
+    ctx.font = '600 12px Inter, "Segoe UI", sans-serif';
     ctx.fillStyle = '#f4f4f5';
     ctx.fillText(primaryLabel, labelX + 6, labelY + labelH / 2 + 0.5);
 
-    ctx.font = '500 10px "JetBrains Mono", ui-monospace, monospace';
+    ctx.font = '500 11px Inter, "Segoe UI", sans-serif';
     ctx.fillStyle = meta.accentHex;
     ctx.fillText(binTag, labelX + primaryW + 14, labelY + labelH / 2 + 0.5);
     ctx.restore();

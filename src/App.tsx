@@ -486,7 +486,7 @@ export function App() {
   };
 
   return (
-    <div className="min-h-screen bg-[#090B0E] text-zinc-100">
+    <>
       <HeaderBar
         modelStatus={modelStatus}
         loadProgress={loadProgress}
@@ -494,13 +494,12 @@ export function App() {
         modelError={modelError}
         inferenceMs={inferenceMs}
         fps={fps}
-        mode={mode}
-        onModeChange={handleModeChange}
         onResetSession={handleResetSession}
       />
 
-      <main className="mx-auto grid max-w-[1680px] grid-cols-1 gap-4 p-4 lg:grid-cols-[minmax(0,1fr)_360px] lg:p-6 xl:grid-cols-[minmax(0,1fr)_390px]">
+      <main className="dashboard">
         <ViewportStage
+          onModeChange={handleModeChange}
           mode={mode}
           modelStatus={modelStatus}
           videoRef={videoRef}
@@ -550,7 +549,7 @@ export function App() {
           onExportCsv={() => exportEventsToCsv(events)}
         />
       </main>
-    </div>
+    </>
   );
 }
 
