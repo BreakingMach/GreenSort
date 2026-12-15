@@ -1,4 +1,4 @@
-# GreenSort — AI Waste Segregation
+# GreenSort - AI Waste Segregation
 
 GreenSort identifies six waste categories from a live camera, video file, or image. It runs YOLO26s in your browser using ONNX Runtime Web with WebGPU acceleration and a WebAssembly fallback.
 
@@ -9,8 +9,8 @@ GreenSort identifies six waste categories from a live camera, video file, or ima
 Clone the repository and install the dependencies with Node.js and npm.
 
 ```bash
-git clone https://github.com/BreakingMach/AI-Waste-segregation-assistant.git
-cd AI-Waste-segregation-assistant
+git clone https://github.com/BreakingMach/GreenSort.git
+cd GreenSort
 npm ci
 npm run dev
 ```
@@ -21,7 +21,7 @@ Open the local URL printed by Vite. The browser downloads the 38 MB model on fir
 
 1. Select **Live Camera** and start the camera, or choose **Video File** and upload a clip. Use **Image Test** to inspect a still image without changing session totals.
 2. Position the virtual gate by dragging the line or opening **Calibration**. Choose the direction objects travel. The default is left to right at 65% of the frame width.
-3. Check the bin counts and **Detection log**. A tracked item counts once when it crosses the gate in the selected direction. Organics and paper share Bin 1. Glass and other items go to the reject chute.
+3. Once the model loads, move a detectable item (such as a plastic bottle) across the gate in the selected direction, or play a clip that shows a crossing. Check that the item appears once in the **Detection log** and updates its assigned bin. Organics and paper share Bin 1. Glass and other items go to the reject chute.
 4. Use **Export CSV** to save the latest 500 events before selecting **Reset Session**. Totals and recent events persist in the browser across reloads.
 
 Media is processed locally. The dashboard records sorting destinations and does not operate physical bins.
@@ -55,8 +55,9 @@ Default per-class confidence thresholds are calibrated from the V1 F1-confidence
 
 ## Dataset and deduplication
 
-- **Merged Sources:** `viswaprakash1990/garbage-detection` + `axeldavid/e-waste-dataset-e-waste-hub` (`80-10-10` split).
-- **Zero-Leakage Deduplication:** Exact SHA-256 file-content hashing prioritized in `test -> val -> train` order so zero duplicate images leak across evaluation splits, with training e-waste images capped (`EWASTE_TRAIN_CAP = 2000`) to keep class balance bounded.
+- **Two-source dataset:** `viswaprakash1990/garbage-detection` and `axeldavid/e-waste-dataset-e-waste-hub` were combined using an 80/10/10 train/validation/test split.
+- **Exact-image deduplication:** SHA-256 hashes identify byte-identical images across splits, with priority given to test, then validation, then train. This check does not detect near-duplicates. The training split caps e-waste images at 2,000.
+- **V2 dataset preparation:** The [Kaggle merge notebook](https://www.kaggle.com/code/breakingmach/waste-segregation-merge-v2) covers a separate three-dataset merge. The ONNX results below are not presented as V2 results.
 
 ---
 
