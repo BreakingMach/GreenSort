@@ -1,4 +1,3 @@
-import { Valley } from './Valley';
 import { bot } from './PixelArt';
 import { useEffect, useRef, useState, type DragEvent, type PointerEvent } from 'react';
 import {
@@ -304,8 +303,7 @@ export function ViewportStage({
 
             {!showMediaElement && (
               <>
-                <Valley />
-                <div className="sky" aria-hidden="true" />
+                <div className="forest" aria-hidden="true" />
                 <div className="idle" key={mode}>
                   <div className="mascot" aria-hidden="true">{bot}</div>
                   <h2>{camera ? 'Camera inactive' : video ? 'Select a video' : 'Select an image'}</h2>

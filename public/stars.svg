@@ -1,6 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="276" height="172" shape-rendering="crispEdges">
-  <path fill="#9aabff" d="M21 38h3v3h-3zM84 111h2v2h-2zM11 139h2v2h-2zM219 12h2v2h-2zM199 87h3v3h-3zM131 53h2v2h-2zM53 76h2v2h-2zM247 147h2v2h-2z"/>
-  <path fill="#eeeaff" d="M91 13h2v2h-2zM161 143h3v3h-3zM256 68h2v2h-2zM119 93h2v2h-2z"/>
-  <path id="star" fill="#ffe591" d="M51 124h2v4h4v2h-4v4h-2v-4h-4v-2h4z"/>
-  <use href="#star" x="119" y="-95"/>
-</svg>
