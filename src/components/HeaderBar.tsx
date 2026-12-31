@@ -1,4 +1,5 @@
-import { CircleCheck, CircleAlert, Recycle, RotateCcw } from 'lucide-react';
+import { sprout } from './PixelArt';
+import { CircleCheck, CircleAlert, RotateCcw } from 'lucide-react';
 import type { InferenceBackend } from '../lib/detector';
 
 export type InputMode = 'camera' | 'video' | 'image';
@@ -28,10 +29,10 @@ export function HeaderBar({
   return (
     <header>
       <div className="topbar">
-        <h1><Recycle aria-hidden="true" />GreenSort</h1>
+        <h1>{sprout}<span>Green<em>Sort</em></span></h1>
         <span className="descriptor">AI Waste Segregation</span>
         <div className="system">
-          <span role="status">
+          <span role="status" data-state={modelStatus}>
             {modelStatus === 'loading' && <>Loading model {loadProgress}%</>}
             {modelStatus === 'ready' && <><CircleCheck /> Model ready</>}
             {modelStatus === 'error' && <><CircleAlert /> Model unavailable</>}

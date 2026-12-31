@@ -20,6 +20,13 @@ export default defineConfig({
       ],
     }),
   ],
+  // ONNX Runtime boots its WASM worker from its own module URL. Keep React
+  // and the browser entry point out of that worker.
+  build: {
+    rollupOptions: {
+      output: { manualChunks: { ort: ['onnxruntime-web'] } },
+    },
+  },
   optimizeDeps: {
     exclude: ['onnxruntime-web'],
   },

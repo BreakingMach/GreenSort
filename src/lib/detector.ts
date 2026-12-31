@@ -129,6 +129,8 @@ export class WasteDetector {
 
     ort.env.wasm.wasmPaths = `${import.meta.env.BASE_URL}ort/`;
     ort.env.wasm.numThreads = 1;
+    // Keep CPU-only inference off the UI thread on browsers without WebGPU.
+    ort.env.wasm.proxy = !('gpu' in navigator) && typeof Worker !== 'undefined';
 
     const modelUrl = `${import.meta.env.BASE_URL}models/best.onnx`;
     const modelBytes = await fetchModelWithProgress(modelUrl, onProgress);
@@ -242,7 +244,9 @@ export class WasteDetector {
     this.isInferring = true;
     const inputName = this.session.inputNames[0];
     const outputName = this.session.outputNames[0];
-    const inputTensor = new ort.Tensor('float32', this.inputBuffer, [
+    // The proxy transfers ownership of the input, so preserve the reusable buffer.
+    const input = ort.env.wasm.proxy ? this.inputBuffer.slice() : this.inputBuffer;
+    const inputTensor = new ort.Tensor('float32', input, [
       1,
       3,
       MODEL_INPUT_SIZE,

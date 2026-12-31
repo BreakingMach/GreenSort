@@ -1,8 +1,9 @@
+import { Valley } from './Valley';
+import { bot } from './PixelArt';
 import { useEffect, useRef, useState, type DragEvent, type PointerEvent } from 'react';
 import {
   AlertTriangle,
   Video,
-  Camera,
   SwitchCamera,
   Film,
   Image as ImageIcon,
@@ -10,7 +11,6 @@ import {
   ArrowLeft,
   ScanLine,
   CameraOff,
-  FileUp,
   Pause,
   Play,
   Upload,
@@ -95,9 +95,16 @@ export function ViewportStage({
   const videoInputRef = useRef<HTMLInputElement | null>(null);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
   const stageBoxRef = useRef<HTMLDivElement | null>(null);
+  const [mediaError, setMediaError] = useState<string | null>(null);
   const [isDragOver, setIsDragOver] = useState(false);
   const [draggingGate, setDraggingGate] = useState(false);
   const [nearGate, setNearGate] = useState(false);
+
+  useEffect(() => {
+    setMediaError(null);
+    setDraggingGate(false);
+    setNearGate(false);
+  }, [mode, imageUrl, videoUrl]);
 
   // Resize the shared rectangle before drawing, including when calibration opens.
   function sizeMedia(stage: HTMLDivElement) {
@@ -133,7 +140,7 @@ export function ViewportStage({
     }
   };
 
-  const handlePointerDown = (e: PointerEvent<HTMLCanvasElement>) => {
+  const handlePointerDown = (e: PointerEvent<HTMLDivElement>) => {
     if (mode === 'image') return;
     const canvas = overlayCanvasRef.current;
     if (!canvas) return;
@@ -148,7 +155,7 @@ export function ViewportStage({
     }
   };
 
-  const handlePointerMove = (e: PointerEvent<HTMLCanvasElement>) => {
+  const handlePointerMove = (e: PointerEvent<HTMLDivElement>) => {
     if (mode === 'image') return;
     const canvas = overlayCanvasRef.current;
     if (!canvas) return;
@@ -165,7 +172,7 @@ export function ViewportStage({
     }
   };
 
-  const handlePointerUp = (e: PointerEvent<HTMLCanvasElement>) => {
+  const handlePointerUp = (e: PointerEvent<HTMLDivElement>) => {
     if (draggingGate) {
       if (e.currentTarget.hasPointerCapture(e.pointerId)) {
         e.currentTarget.releasePointerCapture(e.pointerId);
@@ -183,7 +190,6 @@ export function ViewportStage({
   const camera = mode === 'camera';
   const video = mode === 'video';
   const fileInput = video ? videoInputRef : imageInputRef;
-  const IdleIcon = camera ? Camera : video ? FileUp : ImageIcon;
   const Direction = triggerDirection === 'ltr' ? ArrowRight : ArrowLeft;
 
   // The media and canvas share a single, uncropped rectangle.
@@ -209,6 +215,7 @@ export function ViewportStage({
             <button aria-pressed={mode === 'image'} onClick={() => onModeChange('image')}><ImageIcon />Image Test</button>
           </div>
           {camera && cameraError && <p className="error" role="alert"><AlertTriangle />{cameraError}</p>}
+          {mediaError && <p className="error" role="alert"><AlertTriangle />{mediaError}</p>}
           {/* Hidden File Inputs */}
           <input
             ref={videoInputRef}
@@ -246,13 +253,24 @@ export function ViewportStage({
             onDrop={handleDrop}
             className={isDragOver ? 'stage dragging' : 'stage'}
           >
-            <div className="media" hidden={!showMediaElement}>
+            <div
+              className="media"
+              hidden={!showMediaElement}
+              onPointerDown={handlePointerDown}
+              onPointerMove={handlePointerMove}
+              onPointerUp={handlePointerUp}
+              onPointerCancel={handlePointerUp}
+              style={{ cursor: draggingGate || nearGate ? 'ew-resize' : undefined }}
+            >
               <video
                 ref={videoRef}
                 src={mode === 'video' ? (videoUrl ?? undefined) : undefined}
                 playsInline
                 muted={mode === 'camera'}
                 controls={mode === 'video'}
+                onError={() => {
+                  if (video && videoUrl) setMediaError('Cannot play this video. Try another MP4 or WebM file.');
+                }}
                 onPlaying={() => setPlaying(true)}
                 onEmptied={() => setPlaying(false)}
                 onPause={() => setPlaying(false)}
@@ -272,45 +290,39 @@ export function ViewportStage({
                 src={mode === 'image' ? (imageUrl ?? undefined) : undefined}
                 alt={imageName ?? 'Uploaded waste test frame'}
                 hidden={mode !== 'image'}
+                onError={() => {
+                  if (mode === 'image' && imageUrl) setMediaError('Cannot read this image. Try another JPG, PNG or WebP file.');
+                }}
                 onLoad={(event) => {
                   fitMedia(event);
                   onImageLoaded();
                 }}
               />
 
-              <canvas
-                ref={overlayCanvasRef}
-                onPointerDown={handlePointerDown}
-                onPointerMove={handlePointerMove}
-                onPointerUp={handlePointerUp}
-                onPointerCancel={handlePointerUp}
-                className={`overlay ${
-                  mode === 'image'
-                    ? 'pointer-events-none'
-                    : draggingGate || nearGate
-                      ? 'cursor-ew-resize'
-                      : 'cursor-default'
-                }`}
-              />
+              <canvas ref={overlayCanvasRef} className="overlay pointer-events-none" />
             </div>
 
             {!showMediaElement && (
-              <div className="idle">
-                <IdleIcon aria-hidden="true" />
-                <h2>{camera ? 'Camera inactive' : video ? 'Select a video' : 'Select an image'}</h2>
-                <p>{camera ? 'Start the camera to detect waste in real time.'
-                  : video ? 'Drop an MP4 or WebM file here to detect and count waste.'
-                  : 'Drop a JPG, PNG or WebP file here to check individual items.'}</p>
-                {camera ? (
-                  <button className="primary" disabled={modelStatus !== 'ready'} onClick={onStartCamera}>
-                    <Video />Start Camera
-                  </button>
-                ) : (
-                  <button className="primary" onClick={() => fileInput.current?.click()}>
-                    <Upload />{video ? 'Upload Video' : 'Upload Image'}
-                  </button>
-                )}
-              </div>
+              <>
+                <Valley />
+                <div className="sky" aria-hidden="true" />
+                <div className="idle" key={mode}>
+                  <div className="mascot" aria-hidden="true">{bot}</div>
+                  <h2>{camera ? 'Camera inactive' : video ? 'Select a video' : 'Select an image'}</h2>
+                  <p>{camera ? 'Start the camera to detect waste in real time.'
+                    : video ? 'Drop an MP4 or WebM file here to detect and count waste.'
+                    : 'Drop a JPG, PNG or WebP file here to check individual items.'}</p>
+                  {camera ? (
+                    <button className="primary" disabled={modelStatus !== 'ready'} onClick={onStartCamera}>
+                      <Play fill="currentColor" />Start Camera
+                    </button>
+                  ) : (
+                    <button className="primary" onClick={() => fileInput.current?.click()}>
+                      <Upload />{video ? 'Upload Video' : 'Upload Image'}
+                    </button>
+                  )}
+                </div>
+              </>
             )}
           </div>
           <div className="tools">
@@ -339,7 +351,7 @@ export function ViewportStage({
         </section>
       </div>
       {/* Image Test Itemized Detection Table & Bin Routing Summary */}
-      {mode === 'image' && imageUrl && (
+      {mode === 'image' && imageUrl && !mediaError && (
         <section className="panel results">
           <div className="panel-heading">
             <div>
@@ -378,7 +390,7 @@ export function ViewportStage({
                   <tr>
                     <th>#</th>
                     <th>Class</th>
-                    <th>Confidence</th>
+                    <th>Conf<span className="max-[650px]:hidden">idence</span><span className="min-[651px]:hidden">.</span></th>
                     <th>BBox (px)</th>
                     <th>Target Bin</th>
                   </tr>

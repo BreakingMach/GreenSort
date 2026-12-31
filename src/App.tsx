@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { HeaderBar, type InputMode, type ModelStatus } from './components/HeaderBar';
 import { TelemetryRail } from './components/TelemetryRail';
 import { ViewportStage } from './components/ViewportStage';
@@ -6,6 +6,7 @@ import { WasteDetector, type Detection, type InferenceBackend } from './lib/dete
 import {
   createEmptyBinCounts,
   DEFAULT_THRESHOLDS,
+  WASTE_CLASSES,
   type BinId,
   type ClassThresholds,
   type WasteClass,
@@ -17,10 +18,14 @@ import {
   loadStoredSession,
   saveStoredSession,
   WasteTracker,
-  type SegregationEvent,
   type TrackedObject,
   type TriggerDirection,
 } from './lib/tracker';
+
+// Keep all candidates reachable by the calibration sliders for a still image.
+const imageThresholds = Object.fromEntries(
+  WASTE_CLASSES.map(cls => [cls, 0.1]),
+) as ClassThresholds;
 
 export function App() {
   const [modelStatus, setModelStatus] = useState<ModelStatus>('loading');
@@ -36,11 +41,9 @@ export function App() {
   const [triggerXRatio, setTriggerXRatio] = useState<number>(0.65);
   const [triggerDirection, setTriggerDirection] = useState<TriggerDirection>('ltr');
 
-  const initialSession = useRef(loadStoredSession());
-  const [binCounts, setBinCounts] = useState<Record<BinId, number>>(
-    initialSession.current.binCounts,
-  );
-  const [events, setEvents] = useState<SegregationEvent[]>(initialSession.current.events);
+  const [initialSession] = useState(loadStoredSession);
+  const [binCounts, setBinCounts] = useState(initialSession.binCounts);
+  const [events, setEvents] = useState(initialSession.events);
   const [flashedBins, setFlashedBins] = useState<Partial<Record<BinId, number>>>({});
 
   // Camera state
@@ -56,12 +59,18 @@ export function App() {
   // Image state
   const [imageUrl, setImageUrl] = useState<string | null>(null);
   const [imageName, setImageName] = useState<string | null>(null);
-  const [imageDetections, setImageDetections] = useState<Detection[]>([]);
+  const [loadedImage, setLoadedImage] = useState<string | null>(null);
+  const [candidates, setCandidates] = useState<Detection[]>([]);
+  const imageDetections = useMemo(
+    () => candidates.filter(det => det.score >= thresholds[det.className]),
+    [candidates, thresholds],
+  );
 
   // Media & runtime refs
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const imageRef = useRef<HTMLImageElement | null>(null);
   const overlayCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const cameraRequest = useRef(0);
   const streamRef = useRef<MediaStream | null>(null);
   const detectorRef = useRef<WasteDetector | null>(null);
   const trackerRef = useRef<WasteTracker>(new WasteTracker());
@@ -72,7 +81,6 @@ export function App() {
   const triggerXRatioRef = useRef(triggerXRatio);
   const triggerDirectionRef = useRef(triggerDirection);
   const lastTracksRef = useRef<TrackedObject[]>([]);
-  const lastImageDetsRef = useRef<Detection[]>([]);
 
   thresholdsRef.current = thresholds;
   triggerXRatioRef.current = triggerXRatio;
@@ -94,7 +102,7 @@ export function App() {
         if (!cancelled) setLoadProgress(progress);
       })
       .then((activeBackend) => {
-        if (cancelled) return;
+        if (cancelled) return void detector.dispose();
         setBackend(activeBackend);
         setModelStatus('ready');
       })
@@ -133,6 +141,7 @@ export function App() {
   }, []);
 
   const stopCameraStream = useCallback(() => {
+    cameraRequest.current++;
     if (rafRef.current !== null) {
       cancelAnimationFrame(rafRef.current);
       rafRef.current = null;
@@ -161,6 +170,7 @@ export function App() {
       }
 
       stopCameraStream();
+      const request = cameraRequest.current;
       trackerRef.current.reset();
       lastTracksRef.current = [];
 
@@ -174,14 +184,20 @@ export function App() {
           audio: false,
         });
 
+        if (request !== cameraRequest.current) {
+          stream.getTracks().forEach(track => track.stop());
+          return;
+        }
         streamRef.current = stream;
         const videoEl = videoRef.current;
         if (videoEl) {
           videoEl.srcObject = stream;
           await videoEl.play();
         }
-        setCameraActive(true);
+        if (request === cameraRequest.current) setCameraActive(true);
       } catch (err: unknown) {
+        if (request !== cameraRequest.current) return;
+        stopCameraStream();
         if (err instanceof DOMException) {
           if (err.name === 'NotAllowedError' || err.name === 'PermissionDeniedError') {
             setCameraError(
@@ -202,16 +218,13 @@ export function App() {
     [stopCameraStream],
   );
 
-  // Cleanup camera and object URLs on unmount
-  useEffect(() => {
-    return () => {
-      if (streamRef.current) {
-        for (const track of streamRef.current.getTracks()) track.stop();
-      }
-      if (videoUrl) URL.revokeObjectURL(videoUrl);
-      if (imageUrl) URL.revokeObjectURL(imageUrl);
-    };
-  }, [videoUrl, imageUrl]);
+  // Each upload survives changes to the other input.
+  useEffect(() => () => {
+    cameraRequest.current++;
+    streamRef.current?.getTracks().forEach(track => track.stop());
+  }, []);
+  useEffect(() => () => { if (videoUrl) URL.revokeObjectURL(videoUrl); }, [videoUrl]);
+  useEffect(() => () => { if (imageUrl) URL.revokeObjectURL(imageUrl); }, [imageUrl]);
 
   const redrawOverlay = useCallback(() => {
     const canvas = overlayCanvasRef.current;
@@ -223,7 +236,7 @@ export function App() {
       renderOverlay(canvas, {
         srcWidth: imgEl.naturalWidth,
         srcHeight: imgEl.naturalHeight,
-        detections: lastImageDetsRef.current,
+        detections: imageDetections,
         showTriggerLine: false,
         triggerXRatio: triggerXRatioRef.current,
         triggerDirection: triggerDirectionRef.current,
@@ -240,7 +253,7 @@ export function App() {
         triggerDirection: triggerDirectionRef.current,
       });
     }
-  }, [mode]);
+  }, [mode, imageDetections]);
 
   // Redraw trigger line immediately when slider/drag changes
   useEffect(() => {
@@ -351,38 +364,33 @@ export function App() {
     };
   }, [mode, modelStatus, cameraActive, videoUrl, flashBins]);
 
-  // Run single-frame detection in Image Test mode
-  const runImageInference = useCallback(async () => {
-    const imgEl = imageRef.current;
-    const detector = detectorRef.current;
-    const canvas = overlayCanvasRef.current;
-    if (!imgEl || !detector || !detector.isReady || !canvas) return;
-    if (!imgEl.complete || imgEl.naturalWidth === 0 || imgEl.naturalHeight === 0) return;
-
-    const result = await detector.detect(imgEl, thresholdsRef.current);
-    if (!result) return;
-
-    setInferenceMs(result.inferenceMs);
-    setFps(0);
-    lastImageDetsRef.current = result.detections;
-    setImageDetections(result.detections);
-
-    renderOverlay(canvas, {
-      srcWidth: imgEl.naturalWidth,
-      srcHeight: imgEl.naturalHeight,
-      detections: result.detections,
-      showTriggerLine: false,
-      triggerXRatio: triggerXRatioRef.current,
-      triggerDirection: triggerDirectionRef.current,
-    });
-  }, []);
-
-  // Re-run image inference if model becomes ready or thresholds change while viewing an image
+  // A previous video frame or image can still occupy the detector. Only the
+  // currently displayed image may publish results once that work finishes.
   useEffect(() => {
-    if (mode === 'image' && modelStatus === 'ready' && imageUrl) {
-      void runImageInference();
+    if (mode !== 'image' || modelStatus !== 'ready' || !imageUrl || loadedImage !== imageUrl) return;
+    let cancelled = false;
+    let retry = 0;
+
+    async function run() {
+      const img = imageRef.current;
+      const detector = detectorRef.current;
+      if (!img?.naturalWidth || img.currentSrc !== imageUrl || !detector) return;
+      const result = await detector.detect(img, imageThresholds);
+      if (cancelled) return;
+      if (!result) {
+        retry = requestAnimationFrame(run);
+        return;
+      }
+      setInferenceMs(result.inferenceMs);
+      setCandidates(result.detections);
     }
-  }, [mode, modelStatus, imageUrl, thresholds, runImageInference]);
+
+    void run();
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(retry);
+    };
+  }, [mode, modelStatus, imageUrl, loadedImage]);
 
   const handleModeChange = (nextMode: InputMode) => {
     if (nextMode === mode) return;
@@ -394,6 +402,8 @@ export function App() {
     trackerRef.current.reset();
     lastTracksRef.current = [];
     setFps(0);
+    setLoadedImage(null);
+    setInferenceMs(null);
     setMode(nextMode);
   };
 
@@ -408,7 +418,6 @@ export function App() {
   };
 
   const handleSelectVideoFile = (file: File) => {
-    if (videoUrl) URL.revokeObjectURL(videoUrl);
     trackerRef.current.reset();
     lastTracksRef.current = [];
     const nextUrl = URL.createObjectURL(file);
@@ -441,7 +450,6 @@ export function App() {
 
   const handleClearVideo = () => {
     if (videoRef.current) videoRef.current.pause();
-    if (videoUrl) URL.revokeObjectURL(videoUrl);
     setVideoUrl(null);
     setVideoName(null);
     setVideoPlaying(false);
@@ -451,18 +459,16 @@ export function App() {
   };
 
   const handleSelectImageFile = (file: File) => {
-    if (imageUrl) URL.revokeObjectURL(imageUrl);
     const nextUrl = URL.createObjectURL(file);
-    lastImageDetsRef.current = [];
-    setImageDetections([]);
+    setLoadedImage(null);
+    setCandidates([]);
     setImageUrl(nextUrl);
     setImageName(file.name);
   };
 
   const handleClearImage = () => {
-    if (imageUrl) URL.revokeObjectURL(imageUrl);
-    lastImageDetsRef.current = [];
-    setImageDetections([]);
+    setLoadedImage(null);
+    setCandidates([]);
     setImageUrl(null);
     setImageName(null);
   };
@@ -535,7 +541,7 @@ export function App() {
           }}
           onSelectImageFile={handleSelectImageFile}
           onClearImage={handleClearImage}
-          onImageLoaded={() => void runImageInference()}
+          onImageLoaded={() => setLoadedImage(imageUrl)}
           onTriggerXChange={setTriggerXRatio}
           onTriggerDirectionChange={setTriggerDirection}
           onRedrawOverlay={redrawOverlay}

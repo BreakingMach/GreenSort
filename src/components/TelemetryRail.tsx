@@ -1,5 +1,6 @@
 import { bins } from '../lib/binLabels';
-import { Apple, Milk, Cpu, Cylinder, GlassWater, Layers, List, type LucideIcon } from 'lucide-react';
+import { Layers, List } from 'lucide-react';
+import { binArt } from './PixelArt';
 import { useState } from 'react';
 import { ChevronDown, ChevronUp, Download, RotateCcw, SlidersHorizontal } from 'lucide-react';
 import {
@@ -13,14 +14,6 @@ import {
 } from '../lib/modelConfig';
 import type { SegregationEvent, TriggerDirection } from '../lib/tracker';
 import type { InputMode } from './HeaderBar';
-
-const binIcons: Record<BinId, LucideIcon> = {
-  BIN_1_DEGRADABLE: Apple,
-  BIN_2_PLASTIC: Milk,
-  BIN_3_METAL: Cylinder,
-  BIN_4_EWASTE: Cpu,
-  REJECT_CHUTE: GlassWater,
-};
 
 interface TelemetryRailProps {
   binCounts: Record<BinId, number>;
@@ -61,11 +54,10 @@ export function TelemetryRail({
         <section className="panel bins">
           <h2><Layers />{mode === 'image' ? 'Bins for this image' : 'Segregation bins'}</h2>
           {BIN_ORDER.map((id) => {
-            const Icon = binIcons[id];
             const { name, destination, tone } = bins[id];
             return (
               <div className={tone} key={id} data-flash={Boolean(flashedBins[id])}>
-                <Icon />
+                {binArt[id]}
                 <div>{name}<small>{destination}{id === 'BIN_1_DEGRADABLE' && ' · Organics, paper & cardboard'}</small></div>
                 <strong>{binCounts[id] ?? 0}</strong>
               </div>
