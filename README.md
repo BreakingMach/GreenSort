@@ -2,7 +2,23 @@
 
 GreenSort identifies six waste categories from a live camera, video file, or image. It runs YOLO26s in your browser using ONNX Runtime Web with WebGPU acceleration and a WebAssembly fallback.
 
-![GreenSort dashboard with camera controls, five sorting destinations, calibration, and the detection log](docs/greensort-dashboard.png)
+## Live demo
+
+**[Launch GreenSort on Render](https://greensort-svlh.onrender.com/)**
+
+The first visit downloads the model and browser inference runtime. No server-side inference or API key is required. The live deployment supports camera, video and image inputs; camera access requires browser permission.
+
+## Screenshots
+
+### Live camera dashboard
+
+![GreenSort's redesigned pixel-art dashboard with camera controls, sorting bins, and detection log](docs/greensort-dashboard-live.jpg)
+
+### Image test and bin routing
+
+![GreenSort detecting a plastic bottle and routing it to Bin 2 in image-test mode](docs/greensort-image-test.jpg)
+
+*Actual live-site example captured using WebAssembly. Image test does not change the session log. Sample bottle photo: [Mona Hitzenauer, Wikimedia Commons (CC0)](https://commons.wikimedia.org/wiki/File:Flasche_eingedellt.jpg).*
 
 ## Run locally
 
@@ -91,7 +107,14 @@ npm run preview
 
 ---
 
-## Deploy to Vercel
+## Deploy to Render
+
+1. Create a **Static Site** in Render connected to this repository's `main` branch.
+2. Leave Root Directory empty; set Build Command to `npm ci --include=dev && npm run build` and Publish Directory to `dist`.
+3. Set the environment variable `SKIP_INSTALL_DEPS=true` so the locked install is handled by the build command. Vite copies the model and ONNX runtime assets into the production output.
+4. Deploy and open the HTTPS URL. Updates to the connected branch trigger a new build.
+
+## Deploy to Vercel (alternative)
 
 1. Import this GitHub repository into Vercel (Framework Preset: **Vite**, Output Directory: `dist`).
 2. `vite-plugin-static-copy` automatically bundles `onnxruntime-web` `.wasm` and `.mjs` runtime files into `dist/ort/`.
