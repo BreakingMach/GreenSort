@@ -12,7 +12,7 @@ The first visit downloads the model and browser inference runtime. No server-sid
 
 ### Live camera dashboard
 
-![GreenSort's redesigned pixel-art dashboard with camera controls, sorting bins, and detection log](docs/greensort-dashboard-live.jpg)
+![GreenSort's sunlit pixel-forest dashboard with camera controls, sorting bins, and detection log](docs/greensort-dashboard-live.jpg)
 
 ### Image test and bin routing
 
