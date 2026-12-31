@@ -6,11 +6,11 @@ GreenSort identifies six waste categories from a live camera, video file, or ima
 
 **[Launch GreenSort on Render](https://greensort-svlh.onrender.com/)**
 
-The first visit downloads the model and browser inference runtime. No server-side inference or API key is required. The live deployment supports camera, video and image inputs; camera access requires browser permission.
+The first visit downloads the model and browser inference runtime. No server-side inference or API key is required. The live deployment supports camera, video and image inputs; camera access requires browser permission. The header reports model load progress, the active inference backend and, while processing media, inference latency and FPS where available.
 
 ## Screenshots
 
-### Live camera dashboard
+### Camera-mode dashboard
 
 ![GreenSort's sunlit pixel-forest dashboard with camera controls, sorting bins, and detection log](docs/greensort-dashboard-live.jpg)
 
@@ -35,10 +35,11 @@ Open the local URL printed by Vite. The browser downloads the 38 MB model on fir
 
 ## Count and review waste
 
-1. Select **Live Camera** and start the camera, or choose **Video File** and upload a clip. Use **Image Test** to inspect a still image without changing session totals.
+1. Select **Live Camera** and start the camera, or choose **Video File** and upload a clip. Use **Image Test** to inspect a still image without changing session totals. Uploaded images and videos remain selected when switching modes; switching away from the camera stops its stream.
 2. Position the virtual gate by dragging the line or opening **Calibration**. Choose the direction objects travel. The default is left to right at 65% of the frame width.
-3. Once the model loads, move a detectable item (such as a plastic bottle) across the gate in the selected direction, or play a clip that shows a crossing. Check that the item appears once in the **Detection log** and updates its assigned bin. Organics and paper share Bin 1. Glass and other items go to the reject chute.
-4. Use **Export CSV** to save the latest 500 events before selecting **Reset Session**. Totals and recent events persist in the browser across reloads.
+3. Once the model loads, move a detectable item (such as a plastic bottle) across the gate in the selected direction, or play a clip that shows a crossing. A stabilized track can generate one event in the **Detection log** and update its assigned bin. Organics and paper share Bin 1. Glass and other items go to the reject chute. Video playback loops; pause or clear the clip after the desired pass. Replaying or seeking, or losing and reacquiring a track, can count an item again.
+4. In **Image Test**, the bin counts and detection table reflect the current image only. Adjust the confidence sliders to re-filter the image's detections without running inference again; the saved session log stays unchanged.
+5. Use **Export CSV** to save the latest 500 gate-crossing events before selecting **Reset Session**. Session totals and recent events persist in the browser across reloads.
 
 Media is processed locally. The dashboard records sorting destinations and does not operate physical bins.
 
@@ -61,10 +62,10 @@ Default per-class confidence thresholds are calibrated from the V1 F1-confidence
 
 | Layer | Implementation | Details |
 | :--- | :--- | :--- |
-| **Inference Runtime** | `onnxruntime-web` | Streams `/models/best.onnx` (38.2 MB) with download progress; initializes **WebGPU** first with a 1-frame `Float32Array` warm-up inside `try/catch`, falling back cleanly to single-threaded **WASM** (`numThreads = 1`, zero COOP/COEP headers needed). |
+| **Inference Runtime** | `onnxruntime-web` | Streams `/models/best.onnx` (38.2 MB) with download progress; tries **WebGPU** when available and warms up the session with a dummy `Float32Array` input, falling back to single-threaded **WASM** (`numThreads = 1`, no COOP/COEP headers needed). On browsers without WebGPU, WASM uses the worker proxy when supported to keep inference off the UI thread. |
 | **Preprocessing** | Reusable `640×640` canvas + `Float32Array` | Standard YOLO letterboxing (`rgb(114, 114, 114)` pad) normalized to `[0, 1]` in NCHW RGB layout with explicit `.dispose()` on input/output `ort.Tensor` instances every frame. |
 | **Detection Head** | YOLO26s NMS-Free (`[1, 300, 6]`) | Parses `[x1, y1, x2, y2, score, class_id]` directly without JavaScript NMS, filters via calibrated per-class thresholds, and un-letterboxes boxes back to source dimensions. |
-| **Tracking & Gate** | Client-side IoU Tracker | Associates detections across frames (`IoU >= 0.35`, `maxAge = 20`, stale eviction at `100` frames), stabilizes class predictions via majority vote (`MIN_VOTES = 3`), and emits one-shot segregation events on virtual trigger line crossing (`Left -> Right` or `Right -> Left`). |
+| **Tracking & Gate** | Client-side IoU Tracker | Associates detections across frames (`IoU >= 0.35`, `maxAge = 20`, stale eviction at `100` frames), stabilizes class predictions via majority vote (`MIN_VOTES = 3`), and emits one segregation event per stabilized track on virtual trigger line crossing (`Left -> Right` or `Right -> Left`). |
 | **Persistence** | `localStorage` + CSV Export | Persists 5-bin totals and gate crossing logs locally with one-click RFC-4180 CSV export. |
 
 ---
