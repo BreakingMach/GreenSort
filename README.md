@@ -18,7 +18,7 @@ The first visit downloads the model and browser inference runtime. No server-sid
 
 ![GreenSort detecting a plastic bottle and routing it to Bin 2 in image-test mode](docs/greensort-image-test.jpg)
 
-*Actual live-site example captured using WebAssembly. Image test does not change the session log. Sample bottle photo: [Mona Hitzenauer, Wikimedia Commons (CC0)](https://commons.wikimedia.org/wiki/File:Flasche_eingedellt.jpg).*
+*Selected live-site example using default thresholds and WebAssembly: one plastic bottle detected and assigned to Bin 2. The box and confidence are actual model output, not an accuracy benchmark. Image test does not change the session log. Sample photo (resized): [Echendu Tracy, Wikimedia Commons (CC0)](https://commons.wikimedia.org/wiki/File:Empty_Plastic_Bottle.jpg).*
 
 ## Run locally
 
